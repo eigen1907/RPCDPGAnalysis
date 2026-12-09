@@ -1,0 +1,23 @@
+universe = vanilla
+executable = $(run_dir)/inputs/worker.sh
+initialdir = $(run_dir)
+arguments = $(variant) $(workflow) $(events) $(seed) $(threads)
+
+should_transfer_files = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files = $(run_dir)/inputs/payload.tar.gz
+transfer_output_files = results.tar.gz
+transfer_output_remaps = "results.tar.gz=artifacts/$(variant)-$(seed).tar.gz"
+
+output = job_logs/$(variant)-$(seed).out
+error = job_logs/$(variant)-$(seed).err
+log = job_logs/condor.log
+
+request_cpus = $(threads)
+request_memory = 8 GB
+request_disk = 8 GB
++JobFlavour = "workday"
++WantOS = "el9"
+JobBatchName = rpc-geometry-$(tag)
+
+queue variant, workflow, events, seed, threads from $(run_dir)/inputs/jobs.tsv

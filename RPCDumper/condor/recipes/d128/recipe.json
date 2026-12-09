@@ -1,0 +1,39 @@
+{
+  "release": "CMSSW_20_1_0_pre6",
+  "scram_arch": "el9_amd64_gcc14",
+  "geometry_module": "Configuration.Geometry.GeometryDD4hepExtendedRun4D128Reco_cff",
+  "workflows": {
+    "singlemu": "38407.911",
+    "tenmu": "38421.911"
+  },
+  "default_sample": "tenmu",
+  "overlays": {
+    "rpcf_2030_v6": [],
+    "rpcf_2030_v7": [
+      "Geometry/CMSCommonData/data/dd4hep/cmsExtendedGeometryRun4D128.xml",
+      "Geometry/MuonCommonData/data/rpcf/2030/v7/rpcf.xml"
+    ]
+  },
+  "required_includes": {
+    "Geometry/CMSCommonData/data/dd4hep/cmsExtendedGeometryRun4D128.xml":
+      "Geometry/MuonCommonData/data/rpcf/2030/v7/rpcf.xml"
+  },
+  "reference": "output/csv/reference/ivan_20240722.csv",
+  "export_args": ["--endcap", "--station", "3", "--station", "4"],
+  "plot_args": [
+    "--disk", "RE+3", "--disk", "RE-3", "--disk", "RE+4", "--disk", "RE-4",
+    "--ring", "1",
+    "--limit", "350",
+    "--legend-loc", "center",
+    "--legend-fontsize", "12",
+    "--hit-size", "2.2",
+    "--hit-alpha", "0.55",
+    "--variant-label", "rpcf_2030_v6", "Readout panel with v6",
+    "--variant-label", "rpcf_2030_v7", "Readout panel with v7",
+    "--reference-label", "Readout panel (Reference)",
+    "--hits-label", "rpcf_2030_v6", "iRPC RecHits with v6",
+    "--hits-label", "rpcf_2030_v7", "iRPC RecHits with v7",
+    "--cms-label", "Phase2 Simulation Work in Progress",
+    "--com", "14.0"
+  ]
+}

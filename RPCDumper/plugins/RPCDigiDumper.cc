@@ -9,10 +9,12 @@
 #include "FWCore/ParameterSet/interface/ConfigurationDescriptions.h"
 
 #include "FWCore/Utilities/interface/InputTag.h"
+#include "FWCore/Utilities/interface/Exception.h"
 #include "FWCore/ServiceRegistry/interface/Service.h"
 
 #include "CommonTools/UtilAlgos/interface/TFileService.h"
 
+#include "Geometry/CommonTopologies/interface/TrapezoidalStripTopology.h"
 #include "Geometry/Records/interface/MuonGeometryRecord.h"
 #include "Geometry/RPCGeometry/interface/RPCGeometry.h"
 #include "Geometry/RPCGeometry/interface/RPCRoll.h"
@@ -21,13 +23,22 @@
 #include "DataFormats/MuonDetId/interface/RPCDetId.h"
 #include "DataFormats/RPCDigi/interface/RPCDigi.h"
 #include "DataFormats/RPCDigi/interface/RPCDigiCollection.h"
+
+#if __has_include("DataFormats/RPCDigi/interface/IRPCDigiCollection.h")
 #include "DataFormats/RPCDigi/interface/IRPCDigi.h"
 #include "DataFormats/RPCDigi/interface/IRPCDigiCollection.h"
+#define RPC_DUMPER_HAS_IRPC_DIGI
+#endif
+
+#if __has_include("DataFormats/RPCDigi/interface/RPCDigiPhase2Collection.h")
 #include "DataFormats/RPCDigi/interface/RPCDigiPhase2.h"
 #include "DataFormats/RPCDigi/interface/RPCDigiPhase2Collection.h"
+#define RPC_DUMPER_HAS_PHASE2_DIGI
+#endif
 
 #include "TTree.h"
 
+#include <cmath>
 #include <string>
 #include <cstdint>
 
@@ -53,8 +64,12 @@ private:
   bool dumpRPCDigiPhase2_;
 
   edm::EDGetTokenT<RPCDigiCollection> rpcDigiToken_;
+#ifdef RPC_DUMPER_HAS_IRPC_DIGI
   edm::EDGetTokenT<IRPCDigiCollection> irpcDigiToken_;
+#endif
+#ifdef RPC_DUMPER_HAS_PHASE2_DIGI
   edm::EDGetTokenT<RPCDigiPhase2Collection> rpcDigiPhase2Token_;
+#endif
 
   edm::ESGetToken<RPCGeometry, MuonGeometryRecord> rpcGeomToken_;
 
@@ -119,10 +134,18 @@ RPCDigiDumper::RPCDigiDumper(const edm::ParameterSet& iConfig)
     rpcDigiToken_ = consumes<RPCDigiCollection>(iConfig.getParameter<edm::InputTag>("rpcDigiTag"));
   }
   if (dumpIRPCDigi_) {
+#ifdef RPC_DUMPER_HAS_IRPC_DIGI
     irpcDigiToken_ = consumes<IRPCDigiCollection>(iConfig.getParameter<edm::InputTag>("irpcDigiTag"));
+#else
+    throw cms::Exception("Configuration") << "dumpIRPCDigi requires IRPCDigiCollection in this CMSSW release";
+#endif
   }
   if (dumpRPCDigiPhase2_) {
+#ifdef RPC_DUMPER_HAS_PHASE2_DIGI
     rpcDigiPhase2Token_ = consumes<RPCDigiPhase2Collection>(iConfig.getParameter<edm::InputTag>("rpcDigiPhase2Tag"));
+#else
+    throw cms::Exception("Configuration") << "dumpRPCDigiPhase2 requires RPCDigiPhase2Collection in this CMSSW release";
+#endif
   }
 
   edm::Service<TFileService> fs;
@@ -247,10 +270,14 @@ LocalPoint RPCDigiDumper::makeStripCenterPoint(const RPCRoll* rollDet, int strip
 }
 
 LocalPoint RPCDigiDumper::makeRPCDigiPoint(const RPCRoll* rollDet, const RPCDigi& digi) const {
-  LocalPoint lp = rollDet->centreOfStrip(digi.strip());
+  const LocalPoint lp = rollDet->centreOfStrip(digi.strip());
 
-  const float x = digi.hasX() ? static_cast<float>(digi.coordinateX()) : lp.x();
+  float x = digi.hasX() ? static_cast<float>(digi.coordinateX()) : lp.x();
   const float y = digi.hasY() ? static_cast<float>(digi.coordinateY()) : lp.y();
+  if (digi.hasY() && !digi.hasX() && !rollDet->isBarrel()) {
+    const auto& topology = dynamic_cast<const TrapezoidalStripTopology&>(rollDet->topology());
+    x -= y * std::tan(topology.stripAngle(digi.strip()));
+  }
 
   return LocalPoint(x, y, 0.f);
 }
@@ -300,6 +327,7 @@ void RPCDigiDumper::analyze(const edm::Event& iEvent, const edm::EventSetup& iSe
     }
   }
 
+#ifdef RPC_DUMPER_HAS_IRPC_DIGI
   if (dumpIRPCDigi_) {
     edm::Handle<IRPCDigiCollection> hIRPCDigis;
     if (iEvent.getByToken(irpcDigiToken_, hIRPCDigis) && hIRPCDigis.isValid()) {
@@ -336,7 +364,9 @@ void RPCDigiDumper::analyze(const edm::Event& iEvent, const edm::EventSetup& iSe
       }
     }
   }
+#endif
 
+#ifdef RPC_DUMPER_HAS_PHASE2_DIGI
   if (dumpRPCDigiPhase2_) {
     edm::Handle<RPCDigiPhase2Collection> hDigisP2;
     if (iEvent.getByToken(rpcDigiPhase2Token_, hDigisP2) && hDigisP2.isValid()) {
@@ -366,6 +396,7 @@ void RPCDigiDumper::analyze(const edm::Event& iEvent, const edm::EventSetup& iSe
       }
     }
   }
+#endif
 }
 
 DEFINE_FWK_MODULE(RPCDigiDumper);
